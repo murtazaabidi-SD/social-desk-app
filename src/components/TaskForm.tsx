@@ -12,7 +12,7 @@ export default function TaskForm({ task, clientId, clients, people, onClose, onS
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setError("");
     const f = new FormData(e.currentTarget);
-    const row: any = manager ? { { title: String(f.get("title")).trim(), client_id: f.get("client_id"), description: f.get("description") || null,
+    const row: any = manager ? { title: String(f.get("title")).trim(), client_id: f.get("client_id"), description: f.get("description") || null,
       assignee_id: f.get("assignee_id") || null, priority: f.get("priority"), status: f.get("status"),
       start_date: f.get("start_date") || null, deadline: f.get("deadline") || null } : { status: f.get("status") };
     const { error } = task ? await supabase.from("tasks").update(row).eq("id", task.id).select("id").single() : await supabase.from("tasks").insert(row);
