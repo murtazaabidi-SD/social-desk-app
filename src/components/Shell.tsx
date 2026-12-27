@@ -4,6 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { configured, supabase } from "@/lib/supabase";
 import { Profile, ROLES } from "@/lib/types";
+import Logo from "./Logo";
+import PasswordForm from "./PasswordForm";
 
 const Ctx = createContext<Profile | null>(null);
 export const useMe = () => useContext(Ctx)!;
@@ -12,6 +14,7 @@ const NAV = [["/", "Dashboard"], ["/clients", "Clients"], ["/tasks", "Tasks"], [
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname(), router = useRouter();
   const [me, setMe] = useState<Profile | null>(null);
+  const [changing, setChanging] = useState(false);
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -37,15 +40,16 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={me}>
       <div className="md:flex">
-        <aside className="border-b border-neutral-200 p-4 md:min-h-screen md:w-56 md:border-r md:border-b-0 dark:border-neutral-800">
-          <div className="mb-4 font-bold tracking-wide">SOCIAL DESK</div>
+        <aside className="bg-black p-4 text-white md:min-h-screen md:w-56 md:shrink-0">
+          <div className="mb-5"><Logo size={48} /><div className="mt-2 text-sm font-extrabold">CANVAS <span className="text-brand">DIGITAL</span></div><div className="text-xs text-neutral-400">Social Desk</div></div>
           <nav className="flex gap-1 overflow-x-auto md:flex-col">
             {NAV.map(([href, label]) => <Link key={href} href={href}
-              className={`rounded-lg px-3 py-2 text-sm ${(href === "/" ? path === "/" : path.startsWith(href)) ? "bg-indigo-600 text-white" : ""}`}>{label}</Link>)}
+              className={`rounded-lg px-3 py-2 text-sm ${(href === "/" ? path === "/" : path.startsWith(href)) ? "bg-brand font-semibold text-black" : ""}`}>{label}</Link>)}
           </nav>
           <div className="mt-4 text-sm"><div>{me.full_name}</div><div className="label">{ROLES[me.role]}</div>
-            <div className="flex gap-2"><button className="btn" onClick={toggle}>Light / Dark</button><button className="btn" onClick={signOut}>Sign out</button></div></div>
+            <div className="flex flex-wrap gap-2"><button className="btn" onClick={() => setChanging(true)}>Change password</button><button className="btn" onClick={toggle}>Light / Dark</button><button className="btn" onClick={signOut}>Sign out</button></div></div>
         </aside>
+        {changing && <PasswordForm onClose={() => setChanging(false)} />}
         <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
       </div>
     </Ctx.Provider>

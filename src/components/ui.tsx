@@ -16,4 +16,4 @@ export const Stat = ({ label, value, warn }: { label: string; value: number; war
   <div className="card"><div className={`text-2xl font-semibold ${warn && value ? "text-red-600" : ""}`}>{value}</div><div className="label">{label}</div></div>;
 export const Bar = ({ label, value, max, note }: { label: string; value: number; max: number; note: string }) =>
   <div className="mb-2"><div className="flex justify-between text-sm"><span>{label}</span><span className="text-neutral-500">{note}</span></div>
-    <div className="h-2 rounded bg-neutral-200 dark:bg-neutral-800"><div className="h-2 rounded bg-indigo-500" style={{ width: `${max ? (100 * value) / max : 0}%` }} /></div></div>;
+    <div className="h-2 rounded bg-neutral-200 dark:bg-neutral-800"><div className="h-2 rounded bg-neutral-900 dark:bg-brand" style={{ width: `${max ? (100 * value) / max : 0}%` }} /></div></div>;

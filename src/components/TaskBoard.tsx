@@ -37,7 +37,7 @@ export default function TaskBoard({ data, clientId }: { data: ReturnType<typeof 
           {Array.from({ length: lead }, (_, i) => <div key={"b" + i} />)}
           {Array.from({ length: len }, (_, i) => { const d = `${y}-${String(m + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`; return (
             <div key={d} className="card min-h-24 !p-1 text-xs"><div>{i + 1}</div>{shown.filter((t) => t.deadline === d).map((t) =>
-              <button key={t.id} onClick={() => setOpen(t)} className={`block w-full truncate text-left ${isOverdue(t) ? "text-red-600" : "text-indigo-600"}`}>{t.title}</button>)}</div>); })}
+              <button key={t.id} onClick={() => setOpen(t)} className={`block w-full truncate text-left ${isOverdue(t) ? "text-red-600" : "font-semibold underline decoration-brand decoration-2"}`}>{t.title}</button>)}</div>); })}
         </div></div></div>}
       {open && <TaskForm task={open === "new" ? undefined : open} clientId={clientId} clients={clients} people={people} onClose={() => setOpen(null)} onSaved={reload} />}
     </div>
