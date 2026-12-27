@@ -1,26 +1,42 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import type { Client, Profile, Task } from "./types";
+import type { BoardList, ChecklistItem, Client, Profile, Task } from "./types";
 
-/** Loads what the signed-in user is allowed to see (RLS filters rows). Supabase returns at most 1000 rows per query by default. */
+type Data = { clients: Client[]; tasks: Task[]; people: Profile[]; members: { client_id: string; user_id: string }[]; lists: BoardList[]; checks: ChecklistItem[] };
+
+/** Supabase returns at most 1000 rows per request, so read every page. */
+async function all(table: string, ...order: string[]): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q: any = supabase.from(table).select("*");
+    for (const o of order) q = q.order(o);
+    const { data, error } = await q.range(from, from + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+
+/** Loads what the signed-in user is allowed to see (RLS filters rows). */
 export function useData() {
-  const [data, setData] = useState<{ clients: Client[]; tasks: Task[]; people: Profile[]; members: { client_id: string; user_id: string }[] }>(
-    { clients: [], tasks: [], people: [], members: [] });
+  const [data, setData] = useState<Data>({ clients: [], tasks: [], people: [], members: [], lists: [], checks: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const reload = useCallback(async () => {
-    const r = await Promise.all([
-      supabase.from("clients").select("*").order("name"),
-      supabase.from("tasks").select("*").order("deadline", { nullsFirst: false }),
-      supabase.from("profiles").select("*").order("full_name"),
-      supabase.from("client_members").select("*"),
-    ]);
-    const failed = r.find((x) => x.error);
-    if (failed) setError(failed.error!.message);
-    else { setError(""); setData({ clients: r[0].data!, tasks: r[1].data!, people: r[2].data!, members: r[3].data! }); }
+    try {
+      const [clients, tasks, people, members, lists, checks] = await Promise.all([
+        all("clients", "name", "id"), all("tasks", "position", "id"), all("profiles", "full_name", "id"),
+        all("client_members", "client_id", "user_id"), all("lists", "position", "id"), all("checklist_items", "created_at", "id")]);
+      setError(""); setData({ clients, tasks, people, members, lists, checks });
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load data."); }
     setLoading(false);
   }, []);
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => {
+    reload();
+    const refresh = () => { if (document.visibilityState === "visible") reload(); };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [reload]);
   return { ...data, loading, error, reload };
 }

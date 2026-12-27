@@ -9,7 +9,7 @@ import PasswordForm from "./PasswordForm";
 
 const Ctx = createContext<Profile | null>(null);
 export const useMe = () => useContext(Ctx)!;
-const NAV = [["/", "Dashboard"], ["/clients", "Clients"], ["/tasks", "Tasks"], ["/team", "Team"]];
+const NAV = [["/", "Dashboard"], ["/boards", "Boards"], ["/tasks", "All cards"], ["/clients", "Clients"], ["/team", "Team"]];
 
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname(), router = useRouter();
