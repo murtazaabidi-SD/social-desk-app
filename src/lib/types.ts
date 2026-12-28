@@ -10,7 +10,7 @@ export type Client = { id: string; name: string; status: string; start_date: str
   target_static: number; target_carousel: number; target_reel: number; target_story: number; [k: string]: any };
 export type Task = { id: string; client_id: string; title: string; description: string | null; assignee_id: string | null;
   priority: (typeof PRIORITIES)[number]; status: Status; start_date: string | null; deadline: string | null; completed_at: string | null;
-  list_id: string | null; position: number; labels: string[] };
+  list_id: string | null; position: number; labels: string[]; cover: string | null; created_at: string };
 export type BoardList = { id: string; client_id: string; name: string; status: Status; position: number };
 export type ChecklistItem = { id: string; task_id: string; body: string; done: boolean; created_at: string };
 export const LABELS: Record<string, string> = { Static: "bg-sky-300 text-black", Carousel: "bg-violet-300 text-black", Reel: "bg-pink-300 text-black", Story: "bg-orange-300 text-black",
@@ -21,6 +21,8 @@ export const isManager = (p: Profile) => p.role === "admin" || p.role === "senio
 export const isAdmin = (p: Profile) => p.role === "admin";
 /** Managers, the person assigned, and the client's SMM Executives (who only see their own clients) may move a card. */
 export const canMove = (p: Profile, t?: Task) => isManager(p) || p.role === "exec" || (!!t && t.assignee_id === p.id && p.role !== "viewer");
+/** Details, labels, dates and cover: managers, and SMM Executives on their own clients. */
+export const canEditCard = (p: Profile) => isManager(p) || p.role === "exec";
 export const today = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const isOverdue = (t: Task) => !!t.deadline && t.status !== "completed" && t.deadline < today();

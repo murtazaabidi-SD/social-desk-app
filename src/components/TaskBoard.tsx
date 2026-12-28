@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { useData } from "@/lib/data";
+import { useCovers } from "@/lib/files";
 import { supabase } from "@/lib/supabase";
 import { BoardList, canMove, fmtDate, isManager, isOverdue, LABELS, PRIORITIES, PRIORITY_STYLE, Status, STATUSES, Task } from "@/lib/types";
 import { useMe } from "./Shell";
@@ -30,6 +31,7 @@ export default function TaskBoard({ data, clientId, openCard, onCardOpened }:
   const columns: Column[] = clientId ? lists.filter((l) => l.client_id === clientId).map((l) => ({ key: l.id, name: l.name, status: l.status, list: l }))
     : [...lists].sort((a, b) => a.position - b.position).filter((l) => !f.client || l.client_id === f.client)
       .filter((l, i, all) => all.findIndex((x) => plain(x.name) === plain(l.name)) === i).map((l) => ({ key: plain(l.name), name: l.name, status: l.status })); // all clients: same-named lists share a column
+  const coverOf = useCovers(shown);
   const inColumn = (t: Task, c: Column) => (c.list ? t.list_id === c.key : plain(lists.find((l) => l.id === t.list_id)?.name) === c.key);
   const mayMove = (t: Task) => canMove(me, t);
   const person = (id: string | null) => people.find((p) => p.id === id)?.full_name;
@@ -53,10 +55,11 @@ export default function TaskBoard({ data, clientId, openCard, onCardOpened }:
     setError(error?.message ?? ""); await reload();
   }
   const card = (t: Task, c?: Column) => {
-    const items = checks.filter((x) => x.task_id === t.id), done = items.filter((x) => x.done).length, who = person(t.assignee_id);
+    const items = checks.filter((x) => x.task_id === t.id), done = items.filter((x) => x.done).length, who = person(t.assignee_id), cover = coverOf(t);
     return <button key={t.id} draggable={!!c && mayMove(t)} onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)} onClick={() => setOpen(t)}
       onDragOver={(e) => { if (c) { e.preventDefault(); e.stopPropagation(); setOver(t.id); } }} onDrop={(e) => { if (c) { e.preventDefault(); e.stopPropagation(); drop(e.dataTransfer.getData("text/plain"), c, t); } }}
       className={`block w-full rounded-lg border bg-white p-3 text-left text-sm shadow-sm hover:border-neutral-500 dark:bg-neutral-900 ${over === t.id ? "border-t-4 border-t-brand" : "border-neutral-200 dark:border-neutral-700"}`}>
+      {cover && <img src={cover} alt="" loading="lazy" draggable={false} className="mb-2 max-h-48 w-full rounded bg-neutral-950 object-contain" />}
       {t.labels.length > 0 && <span className="mb-1.5 flex flex-wrap gap-1">{t.labels.map((l) => <span key={l} className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${LABELS[l] ?? "bg-neutral-300 text-black"}`}>{l}</span>)}</span>}
       <span className="block font-medium break-words">{t.title}</span>
       {!clientId && plain(clients.find((x) => x.id === t.client_id)?.name) !== plain(t.title) && <span className="block text-xs text-neutral-500">{clients.find((x) => x.id === t.client_id)?.name}</span>}
