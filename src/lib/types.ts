@@ -19,6 +19,8 @@ export const PRIORITY_STYLE: Record<string, string> = { low: "bg-neutral-200 tex
 export const fmtDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const isManager = (p: Profile) => p.role === "admin" || p.role === "senior_exec";
 export const isAdmin = (p: Profile) => p.role === "admin";
+/** Managers, the person assigned, and the client's SMM Executives (who only see their own clients) may move a card. */
+export const canMove = (p: Profile, t?: Task) => isManager(p) || p.role === "exec" || (!!t && t.assignee_id === p.id && p.role !== "viewer");
 export const today = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const isOverdue = (t: Task) => !!t.deadline && t.status !== "completed" && t.deadline < today();

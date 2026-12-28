@@ -2,39 +2,49 @@
 import { useEffect, useState } from "react";
 import type { useData } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
-import { BoardList, fmtDate, isManager, isOverdue, LABELS, PRIORITIES, PRIORITY_STYLE, Status, STATUSES, Task } from "@/lib/types";
+import { BoardList, canMove, fmtDate, isManager, isOverdue, LABELS, PRIORITIES, PRIORITY_STYLE, Status, STATUSES, Task } from "@/lib/types";
 import { useMe } from "./Shell";
 import TaskForm from "./TaskForm";
 
 type Column = { key: string; name: string; status: Status; list?: BoardList };
+const plain = (name?: string) => (name ?? "").trim().toLowerCase();
 const NONE = { q: "", client: "", who: "", label: "", priority: "", due: "" };
 
-export default function TaskBoard({ data, clientId }: { data: ReturnType<typeof useData>; clientId?: string }) {
+export default function TaskBoard({ data, clientId, openCard, onCardOpened }:
+  { data: ReturnType<typeof useData>; clientId?: string; openCard?: string | null; onCardOpened?: () => void }) {
   const me = useMe(), { clients, people, lists, checks, reload } = data, manager = isManager(me);
   const [scope, setScope] = useState("all"), [view, setView] = useState("Board"), [f, setF] = useState(NONE);
   const [open, setOpen] = useState<Task | { listId?: string } | null>(null), [month, setMonth] = useState(() => new Date());
   const [moved, setMoved] = useState<Record<string, Partial<Task>>>({}), [over, setOver] = useState(""), [error, setError] = useState("");
   useEffect(() => setMoved({}), [data.tasks]); // fresh data replaces the instant preview of a move
+  useEffect(() => {
+    const t = openCard && data.tasks.find((x) => x.id === openCard);
+    if (t) { setOpen(t); onCardOpened?.(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openCard, data.tasks]);
 
   const tasks = data.tasks.map((t) => (moved[t.id] ? { ...t, ...moved[t.id] } : t)).sort((a, b) => a.position - b.position);
   const shown = tasks.filter((t) => (!clientId || t.client_id === clientId) && (scope === "all" || (scope === "mine" ? t.assignee_id === me.id : t.assignee_id !== me.id && !!t.assignee_id))
     && (!f.client || t.client_id === f.client) && (!f.who || (f.who === "none" ? !t.assignee_id : t.assignee_id === f.who)) && (!f.label || t.labels.includes(f.label)) && (!f.priority || t.priority === f.priority)
     && (!f.due || (f.due === "overdue" ? isOverdue(t) : !t.deadline)) && t.title.toLowerCase().includes(f.q.toLowerCase()));
   const columns: Column[] = clientId ? lists.filter((l) => l.client_id === clientId).map((l) => ({ key: l.id, name: l.name, status: l.status, list: l }))
-    : (Object.keys(STATUSES) as Status[]).map((s) => ({ key: s, name: STATUSES[s], status: s }));
-  const inColumn = (t: Task, c: Column) => (c.list ? t.list_id === c.key : t.status === c.status);
-  const mayMove = (t: Task) => manager || (t.assignee_id === me.id && me.role !== "viewer");
+    : [...lists].sort((a, b) => a.position - b.position).filter((l) => !f.client || l.client_id === f.client)
+      .filter((l, i, all) => all.findIndex((x) => plain(x.name) === plain(l.name)) === i).map((l) => ({ key: plain(l.name), name: l.name, status: l.status })); // all clients: same-named lists share a column
+  const inColumn = (t: Task, c: Column) => (c.list ? t.list_id === c.key : plain(lists.find((l) => l.id === t.list_id)?.name) === c.key);
+  const mayMove = (t: Task) => canMove(me, t);
   const person = (id: string | null) => people.find((p) => p.id === id)?.full_name;
 
   async function drop(id: string, c: Column, before?: Task) {
     setOver("");
     const t = tasks.find((x) => x.id === id);
     if (!t || !mayMove(t) || before?.id === id) return;
+    const target = c.list ?? lists.find((l) => l.client_id === t.client_id && plain(l.name) === c.key);
+    if (!target) { setError(`This client's board has no list called "${c.name}".`); return; }
     const column = tasks.filter((x) => inColumn(x, c) && x.id !== id), at = before ? column.findIndex((x) => x.id === before.id) : column.length;
     const prev = column[at - 1]?.position, next = column[at]?.position;
     const position = prev !== undefined && next !== undefined ? (prev + next) / 2 : prev !== undefined ? prev + 1 : next !== undefined ? next - 1 : t.position;
-    const change: Partial<Task> = inColumn(t, c) ? { position } : c.list ? { position, list_id: c.key } : { position, status: c.status };
-    setError(""); setMoved((m) => ({ ...m, [id]: { ...change, status: c.status } }));
+    const change: Partial<Task> = inColumn(t, c) ? { position } : { position, list_id: target.id };
+    setError(""); setMoved((m) => ({ ...m, [id]: { ...change, status: target.status } }));
     const { error } = await supabase.from("tasks").update(change).eq("id", id).select("id").single();
     if (error) { setError(error.message); setMoved({}); } else await reload();
   }
@@ -49,7 +59,7 @@ export default function TaskBoard({ data, clientId }: { data: ReturnType<typeof 
       className={`block w-full rounded-lg border bg-white p-3 text-left text-sm shadow-sm hover:border-neutral-500 dark:bg-neutral-900 ${over === t.id ? "border-t-4 border-t-brand" : "border-neutral-200 dark:border-neutral-700"}`}>
       {t.labels.length > 0 && <span className="mb-1.5 flex flex-wrap gap-1">{t.labels.map((l) => <span key={l} className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${LABELS[l] ?? "bg-neutral-300 text-black"}`}>{l}</span>)}</span>}
       <span className="block font-medium break-words">{t.title}</span>
-      {!clientId && <span className="block text-xs text-neutral-500">{clients.find((x) => x.id === t.client_id)?.name}</span>}
+      {!clientId && plain(clients.find((x) => x.id === t.client_id)?.name) !== plain(t.title) && <span className="block text-xs text-neutral-500">{clients.find((x) => x.id === t.client_id)?.name}</span>}
       <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
         {t.priority !== "medium" && <span className={`rounded px-1.5 py-0.5 font-semibold capitalize ${PRIORITY_STYLE[t.priority]}`}>{t.priority}</span>}
         {t.deadline && <span className={`rounded px-1.5 py-0.5 ${isOverdue(t) ? "bg-red-700 text-white" : t.status === "completed" ? "bg-green-700 text-white" : "bg-neutral-100 dark:bg-neutral-800"}`}>{isOverdue(t) ? "Overdue " : ""}{fmtDate(t.deadline)}</span>}
@@ -122,7 +132,7 @@ function ColumnHead({ column, count, left, right, edit, empty, onDone }: { colum
     const { error } = await table().delete().eq("id", column.key); onDone(error?.message ?? "");
   }
   return <div className="mb-2 px-1">
-    <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 truncate text-sm font-bold">{column.name}</h3><span className="text-xs text-neutral-500">{count}</span>
+    <div className="flex items-center gap-2"><h3 className="min-w-0 flex-1 text-sm font-bold break-words">{column.name}</h3><span className="text-xs text-neutral-500">{count}</span>
       {edit && <button className="rounded px-1.5 text-xs text-neutral-600 hover:bg-neutral-300 dark:text-neutral-300 dark:hover:bg-neutral-700" aria-expanded={on} aria-label={`Edit list ${column.name}`} onClick={() => { setName(column.name); setOn(!on); }}>Edit</button>}</div>
     {on && <div className="mt-2 space-y-2"><form onSubmit={(e) => { e.preventDefault(); rename(); }} className="flex gap-1"><input className="input" aria-label="List name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /><button className="btn">Save</button></form>
       <p className="text-xs text-neutral-500">Counts as {STATUSES[column.status]}</p>

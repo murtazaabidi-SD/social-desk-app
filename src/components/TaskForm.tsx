@@ -1,13 +1,14 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { BoardList, ChecklistItem, Client, isAdmin, isManager, LABELS, PRIORITIES, Profile, Task } from "@/lib/types";
+import { BoardList, canMove, ChecklistItem, Client, isAdmin, isManager, LABELS, PRIORITIES, Profile, Task } from "@/lib/types";
+import { FilesAndComments, Links } from "./CardActivity";
 import { useMe } from "./Shell";
 import { Field, Modal } from "./ui";
 
 export default function TaskForm({ task, clientId, listId, clients, people, lists, onClose, onSaved }:
   { task?: Task; clientId?: string; listId?: string; clients: Client[]; people: Profile[]; lists: BoardList[]; onClose: () => void; onSaved: () => void }) {
-  const me = useMe(), manager = isManager(me), mayMove = manager || (task?.assignee_id === me.id && me.role !== "viewer");
+  const me = useMe(), manager = isManager(me), mayMove = task ? canMove(me, task) : manager;
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const [client, setClient] = useState(task?.client_id ?? clientId ?? ""), [labels, setLabels] = useState<string[]>(task?.labels ?? []);
   const board = lists.filter((l) => l.client_id === client);
@@ -23,7 +24,7 @@ export default function TaskForm({ task, clientId, listId, clients, people, list
     onSaved(); onClose();
   }
   async function remove() {
-    if (!confirm("Permanently delete this card with its checklist, comments and files?")) return;
+    if (!confirm("Permanently delete this card with its links, checklist, comments and files?")) return;
     const { data: files } = await supabase.storage.from("task-files").list(task!.id);
     const { error } = await supabase.from("tasks").delete().eq("id", task!.id);
     if (error) { setError(error.message); return; }
@@ -53,7 +54,7 @@ export default function TaskForm({ task, clientId, listId, clients, people, list
         <div className="flex gap-2 sm:col-span-2">{mayMove && <button className="btn-primary" disabled={busy}>{task ? "Save card" : "Add card"}</button>}
           {task && manager && <button type="button" className="btn text-red-600" onClick={remove}>Delete card</button>}</div>
       </form>
-      {task && <><Checklist taskId={task.id} mayEdit={mayMove} onChange={onSaved} /><Extras taskId={task.id} people={people} /></>}
+      {task && <><Links taskId={task.id} mayEdit={mayMove} /><Checklist taskId={task.id} mayEdit={mayMove} onChange={onSaved} /><FilesAndComments task={task} people={people} /></>}
     </Modal>
   );
 }
@@ -82,43 +83,5 @@ function Checklist({ taskId, mayEdit, onChange }: { taskId: string; mayEdit: boo
         <input className="input" aria-label="New checklist item" placeholder="Add a checklist item" maxLength={300} value={body} onChange={(e) => setBody(e.target.value)} /><button className="btn">Add</button></form>
         : !items.length && <p className="label">No checklist.</p>}
     </section>
-  );
-}
-
-function Extras({ taskId, people }: { taskId: string; people: Profile[] }) {
-  const me = useMe(), canWrite = me.role !== "viewer";
-  const [comments, setComments] = useState<{ id: string; author_id: string; body: string; created_at: string }[]>([]);
-  const [files, setFiles] = useState<string[]>([]), [body, setBody] = useState("");
-  const load = useCallback(async () => {
-    const [c, f] = await Promise.all([supabase.from("task_comments").select("*").eq("task_id", taskId).order("created_at"), supabase.storage.from("task-files").list(taskId)]);
-    setComments(c.data ?? []); setFiles((f.data ?? []).map((x) => x.name));
-  }, [taskId]);
-  useEffect(() => { load(); }, [load]);
-  async function upload(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file) return;
-    const safe = file.name.replace(/[^\w.\- ]/g, "_");
-    const { error } = await supabase.storage.from("task-files").upload(`${taskId}/${safe}`, file);
-    input.value = "";
-    if (error) alert(error.message); else load();
-  }
-  async function download(name: string) {
-    const { data, error } = await supabase.storage.from("task-files").createSignedUrl(`${taskId}/${name}`, 60, { download: true });
-    if (error) alert(error.message); else window.location.assign(data.signedUrl);
-  }
-  async function comment(e: FormEvent) {
-    e.preventDefault();
-    const { error } = await supabase.from("task_comments").insert({ task_id: taskId, body });
-    if (error) alert(error.message); else { setBody(""); load(); }
-  }
-  return (
-    <div className="mt-6 space-y-3 text-sm">
-      <h3 className="font-semibold">Attachments</h3>
-      {files.map((f) => <button key={f} className="btn mr-2" onClick={() => download(f)}>{f}</button>)}
-      {canWrite && <input type="file" aria-label="Upload a file" onChange={(e) => upload(e.target)} />}
-      <h3 className="font-semibold">Comments</h3>
-      {comments.map((c) => <p key={c.id} className="break-words"><b>{people.find((p) => p.id === c.author_id)?.full_name ?? "Former member"}</b> <span className="text-xs text-neutral-500">{new Date(c.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span><br />{c.body}</p>)}
-      {canWrite && <form onSubmit={comment} className="flex gap-2"><input className="input" required value={body} onChange={(e) => setBody(e.target.value)} aria-label="Add a comment" placeholder="Add a comment" /><button className="btn">Post</button></form>}
-    </div>
   );
 }

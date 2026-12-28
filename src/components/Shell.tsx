@@ -5,6 +5,7 @@ import { createContext, ReactNode, useContext, useEffect, useState } from "react
 import { configured, supabase } from "@/lib/supabase";
 import { Profile, ROLES } from "@/lib/types";
 import Logo from "./Logo";
+import Notifications from "./Notifications";
 import PasswordForm from "./PasswordForm";
 
 const Ctx = createContext<Profile | null>(null);
@@ -46,6 +47,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             {NAV.map(([href, label]) => <Link key={href} href={href}
               className={`rounded-lg px-3 py-2 text-sm ${(href === "/" ? path === "/" : path.startsWith(href)) ? "bg-brand font-semibold text-black" : ""}`}>{label}</Link>)}
           </nav>
+          <Notifications />
           <div className="mt-4 text-sm"><div>{me.full_name}</div><div className="label">{ROLES[me.role]}</div>
             <div className="flex flex-wrap gap-2"><button className="btn" onClick={() => setChanging(true)}>Change password</button><button className="btn" onClick={toggle}>Light / Dark</button><button className="btn" onClick={signOut}>Sign out</button></div></div>
         </aside>
