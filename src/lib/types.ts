@@ -18,6 +18,7 @@ export const LABELS: Record<string, string> = { Static: "bg-sky-300 text-black",
 export const PRIORITY_STYLE: Record<string, string> = { low: "bg-neutral-200 text-black", medium: "bg-sky-200 text-black", high: "bg-orange-300 text-black", urgent: "bg-red-700 text-white" };
 export const fmtDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const isManager = (p: Profile) => p.role === "admin" || p.role === "senior_exec";
+export const isAdmin = (p: Profile) => p.role === "admin";
 export const today = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const isOverdue = (t: Task) => !!t.deadline && t.status !== "completed" && t.deadline < today();

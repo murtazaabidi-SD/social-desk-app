@@ -5,7 +5,7 @@ import { ROLES } from "@/lib/types";
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, secret = process.env.SUPABASE_SECRET_KEY;
   const fail = (error: string, status: number) => Response.json({ error }, { status });
-  if (!url || !secret) return fail("SUPABASE_SECRET_KEY is not set on the server.", 500);
+  if (!url || !secret) return fail("Adding members is not set up yet: SUPABASE_SECRET_KEY is missing in Netlify's environment variables.", 500);
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const token = request.headers.get("authorization")?.replace("Bearer ", "");

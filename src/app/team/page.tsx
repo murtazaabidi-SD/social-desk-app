@@ -18,7 +18,7 @@ export default function Team() {
   }
   return (
     <div className="space-y-3">
-      <div className="flex justify-between"><h1 className="text-2xl font-extrabold">Team</h1>{me.role === "admin" && <button className="btn-primary" onClick={() => setAdding(true)}>Add member</button>}</div>
+      <div className="flex justify-between"><h1 className="text-2xl font-extrabold">Team</h1>{me.role === "admin" && <button className="btn-primary" onClick={() => setAdding(true)}>Add members</button>}</div>
       {adding && <MemberForm onClose={() => setAdding(false)} onSaved={reload} />}
       {error && <p className="text-red-600">{error}</p>}
       {me.role !== "admin" && me.role !== "senior_exec" && <p className="label">Task counts include only the work you can see.</p>}

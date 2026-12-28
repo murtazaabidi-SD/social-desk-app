@@ -4,7 +4,7 @@ import { useState } from "react";
 import ClientForm from "@/components/ClientForm";
 import { useMe } from "@/components/Shell";
 import { useData } from "@/lib/data";
-import { isManager, isOverdue } from "@/lib/types";
+import { isAdmin, isOverdue } from "@/lib/types";
 
 export default function Clients() {
   const me = useMe(), { clients, tasks, people, loading, error, reload } = useData();
@@ -12,7 +12,7 @@ export default function Clients() {
   if (loading) return <p>Loading…</p>;
   return (
     <div className="space-y-4">
-      <div className="flex justify-between"><h1 className="text-2xl font-semibold">Clients</h1>{isManager(me) && <button className="btn-primary" onClick={() => setAdding(true)}>Add client</button>}</div>
+      <div className="flex justify-between"><h1 className="text-2xl font-semibold">Clients</h1>{isAdmin(me) && <button className="btn-primary" onClick={() => setAdding(true)}>Add client</button>}</div>
       {error && <p className="text-red-600">{error}</p>}
       <input className="input" placeholder="Search clients" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="card overflow-x-auto"><table className="w-full text-left text-sm">

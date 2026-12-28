@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { BoardList, ChecklistItem, Client, isManager, LABELS, PRIORITIES, Profile, Task } from "@/lib/types";
+import { BoardList, ChecklistItem, Client, isAdmin, isManager, LABELS, PRIORITIES, Profile, Task } from "@/lib/types";
 import { useMe } from "./Shell";
 import { Field, Modal } from "./ui";
 
@@ -17,7 +17,7 @@ export default function TaskForm({ task, clientId, listId, clients, people, list
     if (start && deadline && deadline < start) { setError("The deadline cannot be before the start date."); return; }
     setBusy(true);
     const row: any = manager ? { title: String(f.get("title")).trim(), client_id: client, list_id: f.get("list_id"), description: f.get("description") || null,
-      assignee_id: f.get("assignee_id") || null, priority: f.get("priority"), labels, start_date: start, deadline } : { list_id: f.get("list_id") };
+      ...(isAdmin(me) ? { assignee_id: f.get("assignee_id") || null } : {}), priority: f.get("priority"), labels, start_date: start, deadline } : { list_id: f.get("list_id") };
     const { error } = task ? await supabase.from("tasks").update(row).eq("id", task.id).select("id").single() : await supabase.from("tasks").insert(row);
     if (error) { setError(error.message); setBusy(false); return; }
     onSaved(); onClose();
@@ -43,7 +43,7 @@ export default function TaskForm({ task, clientId, listId, clients, people, list
           <option value="">Choose a client</option>{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
         <Field label="List"><select key={client} className="input" name="list_id" required disabled={!mayMove} defaultValue={(client === task?.client_id ? task?.list_id : listId) ?? board[0]?.id}>
           {board.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></Field>
-        <Field label="Assigned to"><select className="input" name="assignee_id" disabled={!manager} defaultValue={task?.assignee_id ?? ""}>
+        <Field label={isAdmin(me) ? "Assigned to" : "Assigned to (set by an administrator)"}><select className="input" name="assignee_id" disabled={!isAdmin(me)} defaultValue={task?.assignee_id ?? ""}>
           <option value="">Unassigned</option>{people.filter((p) => (p.active && p.role !== "viewer") || p.id === task?.assignee_id).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></Field>
         <Field label="Priority"><select className="input capitalize" name="priority" disabled={!manager} defaultValue={task?.priority ?? "medium"}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></Field>
         <Field label="Start date"><input className="input" type="date" name="start_date" disabled={!manager} defaultValue={task?.start_date ?? ""} /></Field>
